@@ -7,5 +7,5 @@ import org.springframework.boot.runApplication
 class FitnessMcpApplication
 
 fun main(args: Array<String>) {
-	runApplication<FitnessMcpApplication>(*args)
+    runApplication<FitnessMcpApplication>(*args)
 }
