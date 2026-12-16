@@ -8,7 +8,10 @@ import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper
 import io.modelcontextprotocol.spec.McpError
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult
+import io.modelcontextprotocol.spec.McpSchema.CompleteRequest
+import io.modelcontextprotocol.spec.McpSchema.CompleteRequest.CompleteArgument
 import io.modelcontextprotocol.spec.McpSchema.GetPromptRequest
+import io.modelcontextprotocol.spec.McpSchema.PromptReference
 import io.modelcontextprotocol.spec.McpSchema.ReadResourceRequest
 import io.modelcontextprotocol.spec.McpSchema.Role
 import io.modelcontextprotocol.spec.McpSchema.TextContent
@@ -145,6 +148,19 @@ class McpStdioTests {
 		assertEquals(Role.USER, message.role())
 		assertContains((message.content() as TextContent).text(), "weightKg=102.5")
 	}
+
+	@Test
+	fun `completes the planning prompt from a workout logged through the protocol`() {
+		call("log_workout", mapOf("exercise" to "Squat", "sets" to 5, "reps" to 3))
+
+		assertEquals(listOf("Squat"), complete("exercise", "sq"))
+		assertEquals(listOf("strength"), complete("goal", "s"))
+	}
+
+	private fun complete(argument: String, typed: String): List<String> =
+		client.completeCompletion(
+			CompleteRequest.builder(PromptReference("plan_next_session"), CompleteArgument(argument, typed)).build(),
+		).completion().values()
 
 	private fun read(uri: String): TextResourceContents =
 		client.readResource(ReadResourceRequest.builder(uri).build()).contents().single() as TextResourceContents
