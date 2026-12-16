@@ -41,12 +41,12 @@ class McpStdioTests {
 	}
 
 	@Test
-	fun `exposes both tools with optional weight and date`() {
+	fun `exposes both tools requiring only the exercise name`() {
 		val tools = client.listTools().tools().associateBy { it.name() }
 
 		assertEquals(setOf("log_workout", "list_workouts"), tools.keys)
 		assertEquals(
-			setOf("exercise", "sets", "reps"),
+			setOf("exercise"),
 			(tools.getValue("log_workout").inputSchema()["required"] as List<*>).toSet(),
 		)
 	}
@@ -64,6 +64,18 @@ class McpStdioTests {
 		assertContains(listed, "\"exercise\":\"Squat\"")
 		assertContains(listed, "\"weightKg\":102.5")
 		assertContains(listed, "\"date\":\"2026-12-01\"")
+	}
+
+	@Test
+	fun `lists a cardio workout logged through the protocol`() {
+		val logged = call("log_workout", mapOf("exercise" to "Run", "distanceKm" to 5, "durationMinutes" to 27.5))
+		assertNotEquals(true, logged.isError, logged.text())
+
+		val listed = call("list_workouts", emptyMap()).text()
+
+		assertContains(listed, "\"exercise\":\"Run\"")
+		assertContains(listed, "\"distanceKm\":5.0")
+		assertContains(listed, "\"durationMinutes\":27.5")
 	}
 
 	@Test

@@ -3,6 +3,7 @@ package com.workadventure.fitness_mcp
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -15,16 +16,16 @@ class WorkoutToolsTests {
 	fun `logs a workout`() {
 		val date = LocalDate.of(2026, 12, 1)
 
-		val logged = tools.logWorkout(" Squat ", 5, 3, 100.0, date)
+		val logged = log(" Squat ", 5, 3, 100.0, date = date)
 
-		assertEquals(Workout(1, "Squat", 5, 3, 100.0, date), logged)
+		assertEquals(Workout(1, "Squat", 5, 3, 100.0, null, null, date), logged)
 		assertEquals(listOf(logged), tools.listWorkouts())
 	}
 
 	@Test
 	fun `weight and date are optional`() {
 		val before = LocalDate.now()
-		val logged = tools.logWorkout("Pull-up", 3, 8, null, null)
+		val logged = log("Pull-up", 3, 8)
 		val after = LocalDate.now()
 
 		assertNull(logged.weightKg)
@@ -35,20 +36,56 @@ class WorkoutToolsTests {
 	fun `lists most recent first`() {
 		val older = LocalDate.of(2026, 12, 1)
 		val newer = LocalDate.of(2026, 12, 2)
-		tools.logWorkout("Squat", 5, 5, 100.0, newer)
-		tools.logWorkout("Row", 5, 5, 60.0, older)
-		tools.logWorkout("Press", 5, 5, 40.0, newer)
+		log("Squat", 5, 5, 100.0, date = newer)
+		log("Row", 5, 5, 60.0, date = older)
+		log("Press", 5, 5, 40.0, date = newer)
 
 		assertEquals(listOf("Press", "Squat", "Row"), tools.listWorkouts().map { it.exercise })
 	}
 
 	@Test
+	fun `logs cardio without sets and reps`() {
+		val date = LocalDate.of(2026, 12, 1)
+
+		val logged = log("Run", distanceKm = 5.0, durationMinutes = 27.5, date = date)
+
+		assertEquals(Workout(1, "Run", null, null, null, 5.0, 27.5, date), logged)
+		assertEquals(listOf(logged), tools.listWorkouts())
+	}
+
+	@Test
+	fun `cardio needs only a distance or a duration`() {
+		assertEquals(5.0, log("Run", distanceKm = 5.0).distanceKm)
+		assertEquals(30.0, log("Cycling", durationMinutes = 30.0).durationMinutes)
+	}
+
+	@Test
 	fun `rejects invalid workouts without storing them`() {
-		assertThrows<IllegalArgumentException> { tools.logWorkout(" ", 5, 5, null, null) }
-		assertThrows<IllegalArgumentException> { tools.logWorkout("Squat", 0, 5, null, null) }
-		assertThrows<IllegalArgumentException> { tools.logWorkout("Squat", 5, 0, null, null) }
-		assertThrows<IllegalArgumentException> { tools.logWorkout("Squat", 5, 5, 0.0, null) }
+		assertRejected("exercise must not be blank") { log(" ", 5, 5) }
+		assertRejected("sets must be greater than 0") { log("Squat", 0, 5) }
+		assertRejected("reps must be greater than 0") { log("Squat", 5, 0) }
+		assertRejected("weightKg must be greater than 0") { log("Squat", 5, 5, 0.0) }
+		assertRejected("distanceKm must be greater than 0") { log("Run", distanceKm = 0.0) }
+		assertRejected("durationMinutes must be greater than 0") { log("Run", durationMinutes = -1.0) }
+		assertRejected("sets and reps must be provided together") { log("Squat", sets = 5) }
+		assertRejected("sets and reps must be provided together") { log("Run", reps = 5, distanceKm = 5.0) }
+		assertRejected("provide sets and reps, distanceKm or durationMinutes") { log("Squat", weightKg = 100.0) }
 
 		assertTrue(tools.listWorkouts().isEmpty())
 	}
+
+	private fun assertRejected(reason: String, block: () -> Unit) {
+		val error = assertThrows<IllegalArgumentException> { block() }
+		assertContains(error.message.orEmpty(), reason)
+	}
+
+	private fun log(
+		exercise: String,
+		sets: Int? = null,
+		reps: Int? = null,
+		weightKg: Double? = null,
+		distanceKm: Double? = null,
+		durationMinutes: Double? = null,
+		date: LocalDate? = null,
+	): Workout = tools.logWorkout(exercise, sets, reps, weightKg, distanceKm, durationMinutes, date)
 }
