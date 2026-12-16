@@ -38,6 +38,36 @@ class WorkoutTools(private val repository: InMemoryWorkoutRepository) {
     }
 
     @McpTool(
+        name = "update_workout",
+        description = "Correct an existing workout and return the updated version. " +
+            "Only the provided fields change; omitted fields keep their current value",
+        annotations = McpTool.McpAnnotations(destructiveHint = true, idempotentHint = true, openWorldHint = false),
+    )
+    fun updateWorkout(
+        @McpToolParam(description = "Id of the workout to update, as returned by log_workout or list_workouts") id: Long,
+        @McpToolParam(description = "New exercise name", required = false) exercise: String?,
+        @McpToolParam(description = "New number of sets, greater than 0", required = false) sets: Int?,
+        @McpToolParam(description = "New repetitions per set, greater than 0", required = false) reps: Int?,
+        @McpToolParam(description = "New weight in kilograms, greater than 0", required = false) weightKg: Double?,
+        @McpToolParam(description = "New distance in kilometers, greater than 0", required = false) distanceKm: Double?,
+        @McpToolParam(description = "New duration in minutes, greater than 0", required = false) durationMinutes: Double?,
+        @McpToolParam(description = "New date of the workout as YYYY-MM-DD", required = false) date: LocalDate?,
+    ): Workout {
+        val updated = repository.update(id) { current ->
+            current.copy(
+                exercise = exercise?.trim() ?: current.exercise,
+                sets = sets ?: current.sets,
+                reps = reps ?: current.reps,
+                weightKg = weightKg ?: current.weightKg,
+                distanceKm = distanceKm ?: current.distanceKm,
+                durationMinutes = durationMinutes ?: current.durationMinutes,
+                date = date ?: current.date,
+            )
+        }
+        return requireNotNull(updated) { "No workout with id $id" }
+    }
+
+    @McpTool(
         name = "list_workouts",
         description = "List all recorded workouts, most recent first",
         annotations = McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false),

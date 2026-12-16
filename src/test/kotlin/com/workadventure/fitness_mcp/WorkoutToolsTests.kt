@@ -74,6 +74,39 @@ class WorkoutToolsTests {
 		assertTrue(tools.listWorkouts().isEmpty())
 	}
 
+	@Test
+	fun `updates only the provided fields`() {
+		val squat = log("Squat", 5, 3, 100.0, date = LocalDate.of(2026, 12, 1))
+		val row = log("Row", 5, 5, 60.0, date = LocalDate.of(2026, 12, 1))
+
+		val updated = update(squat.id, exercise = " Front squat ", weightKg = 80.0)
+
+		assertEquals(squat.copy(exercise = "Front squat", weightKg = 80.0), updated)
+		assertEquals(listOf(row, updated), tools.listWorkouts())
+	}
+
+	@Test
+	fun `rejects invalid updates without changing the workout`() {
+		val squat = log("Squat", 5, 3, 100.0)
+
+		assertRejected("exercise must not be blank") { update(squat.id, exercise = " ") }
+		assertRejected("sets must be greater than 0") { update(squat.id, sets = 0) }
+		assertRejected("No workout with id 99") { update(99, sets = 4) }
+
+		assertEquals(listOf(squat), tools.listWorkouts())
+	}
+
+	private fun update(
+		id: Long,
+		exercise: String? = null,
+		sets: Int? = null,
+		reps: Int? = null,
+		weightKg: Double? = null,
+		distanceKm: Double? = null,
+		durationMinutes: Double? = null,
+		date: LocalDate? = null,
+	): Workout = tools.updateWorkout(id, exercise, sets, reps, weightKg, distanceKm, durationMinutes, date)
+
 	private fun assertRejected(reason: String, block: () -> Unit) {
 		val error = assertThrows<IllegalArgumentException> { block() }
 		assertContains(error.message.orEmpty(), reason)

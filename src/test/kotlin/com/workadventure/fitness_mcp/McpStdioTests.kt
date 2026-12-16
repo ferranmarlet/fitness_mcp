@@ -5,9 +5,12 @@ import io.modelcontextprotocol.client.McpSyncClient
 import io.modelcontextprotocol.client.transport.ServerParameters
 import io.modelcontextprotocol.client.transport.StdioClientTransport
 import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper
+import io.modelcontextprotocol.spec.McpError
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult
+import io.modelcontextprotocol.spec.McpSchema.ReadResourceRequest
 import io.modelcontextprotocol.spec.McpSchema.TextContent
+import io.modelcontextprotocol.spec.McpSchema.TextResourceContents
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -16,6 +19,7 @@ import java.nio.file.Path
 import java.time.Duration
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 
 class McpStdioTests {
@@ -41,14 +45,12 @@ class McpStdioTests {
 	}
 
 	@Test
-	fun `exposes both tools requiring only the exercise name`() {
+	fun `exposes the tools with their required arguments`() {
 		val tools = client.listTools().tools().associateBy { it.name() }
 
-		assertEquals(setOf("log_workout", "list_workouts"), tools.keys)
-		assertEquals(
-			setOf("exercise"),
-			(tools.getValue("log_workout").inputSchema()["required"] as List<*>).toSet(),
-		)
+		assertEquals(setOf("log_workout", "update_workout", "list_workouts"), tools.keys)
+		assertEquals(listOf("exercise"), tools.getValue("log_workout").inputSchema()["required"])
+		assertEquals(listOf("id"), tools.getValue("update_workout").inputSchema()["required"])
 	}
 
 	@Test
@@ -85,6 +87,46 @@ class McpStdioTests {
 		assertEquals(true, result.isError)
 		assertContains(result.text(), "sets must be greater than 0")
 	}
+
+	@Test
+	fun `reads an updated workout as a resource`() {
+		call("log_workout", mapOf("exercise" to "Squat", "sets" to 5, "reps" to 3, "weightKg" to 100))
+
+		val updated = call("update_workout", mapOf("id" to 1, "weightKg" to 102.5))
+		assertNotEquals(true, updated.isError, updated.text())
+
+		val resource = read("workout://1").text()
+		assertContains(resource, "\"weightKg\":102.5")
+		assertContains(resource, "\"sets\":5")
+	}
+
+	@Test
+	fun `exposes a workout as a resource template`() {
+		val templates = client.listResourceTemplates().resourceTemplates()
+
+		assertEquals(listOf("workout://{id}"), templates.map { it.uriTemplate() })
+	}
+
+	@Test
+	fun `reads a logged workout as a resource`() {
+		call("log_workout", mapOf("exercise" to "Squat", "sets" to 5, "reps" to 3, "date" to "2026-12-01"))
+
+		val resource = read("workout://1")
+
+		assertEquals("application/json", resource.mimeType())
+		assertContains(resource.text(), "\"exercise\":\"Squat\"")
+		assertContains(resource.text(), "\"date\":\"2026-12-01\"")
+	}
+
+	@Test
+	fun `reports that a workout resource does not exist`() {
+		val error = assertFailsWith<McpError> { read("workout://99") }
+
+		assertContains(error.message.orEmpty(), "No workout with id 99")
+	}
+
+	private fun read(uri: String): TextResourceContents =
+		client.readResource(ReadResourceRequest.builder(uri).build()).contents().single() as TextResourceContents
 
 	private fun call(tool: String, arguments: Map<String, Any>): CallToolResult =
 		client.callTool(CallToolRequest.builder(tool).arguments(arguments).build())
