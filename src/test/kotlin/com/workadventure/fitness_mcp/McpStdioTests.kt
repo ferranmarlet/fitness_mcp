@@ -1,12 +1,7 @@
 package com.workadventure.fitness_mcp
 
-import io.modelcontextprotocol.client.McpClient
 import io.modelcontextprotocol.client.McpSyncClient
-import io.modelcontextprotocol.client.transport.ServerParameters
-import io.modelcontextprotocol.client.transport.StdioClientTransport
-import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper
 import io.modelcontextprotocol.spec.McpError
-import io.modelcontextprotocol.spec.McpSchema.CallToolRequest
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult
 import io.modelcontextprotocol.spec.McpSchema.CompleteRequest
 import io.modelcontextprotocol.spec.McpSchema.CompleteRequest.CompleteArgument
@@ -19,9 +14,6 @@ import io.modelcontextprotocol.spec.McpSchema.TextResourceContents
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import tools.jackson.databind.json.JsonMapper
-import java.nio.file.Path
-import java.time.Duration
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -33,14 +25,7 @@ class McpStdioTests {
 
 	@BeforeEach
 	fun startServer() {
-		val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
-		val server = ServerParameters.builder(java)
-			.args("-cp", System.getProperty("java.class.path"), "com.workadventure.fitness_mcp.FitnessMcpApplicationKt")
-			.build()
-		client = McpClient.sync(StdioClientTransport(server, JacksonMcpJsonMapper(JsonMapper())))
-			.initializationTimeout(Duration.ofSeconds(60))
-			.requestTimeout(Duration.ofSeconds(60))
-			.build()
+		client = fitnessClient().build()
 		client.initialize()
 	}
 
@@ -53,9 +38,10 @@ class McpStdioTests {
 	fun `exposes the tools with their required arguments`() {
 		val tools = client.listTools().tools().associateBy { it.name() }
 
-		assertEquals(setOf("log_workout", "update_workout", "list_workouts"), tools.keys)
+		assertEquals(setOf("log_workout", "update_workout", "delete_workout", "list_workouts"), tools.keys)
 		assertEquals(listOf("exercise"), tools.getValue("log_workout").inputSchema()["required"])
 		assertEquals(listOf("id"), tools.getValue("update_workout").inputSchema()["required"])
+		assertEquals(listOf("id"), tools.getValue("delete_workout").inputSchema()["required"])
 	}
 
 	@Test
@@ -166,8 +152,5 @@ class McpStdioTests {
 		client.readResource(ReadResourceRequest.builder(uri).build()).contents().single() as TextResourceContents
 
 	private fun call(tool: String, arguments: Map<String, Any>): CallToolResult =
-		client.callTool(CallToolRequest.builder(tool).arguments(arguments).build())
-
-	private fun CallToolResult.text(): String =
-		content().filterIsInstance<TextContent>().joinToString("\n") { it.text() }
+		client.call(tool, arguments)
 }

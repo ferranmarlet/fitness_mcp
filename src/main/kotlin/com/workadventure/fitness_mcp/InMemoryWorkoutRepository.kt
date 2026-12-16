@@ -25,6 +25,9 @@ class InMemoryWorkoutRepository {
         return updated
     }
 
+    fun delete(id: Long): Boolean =
+        workouts.removeIf { it.id == id }
+
     fun findAll(): List<Workout> =
         workouts.toList()
 }
