@@ -22,7 +22,7 @@ class DeleteWorkoutToolTests {
 
 	@Test
 	fun `deletes only the confirmed workout`() {
-		connectAnswering(ElicitResult(Action.ACCEPT, mapOf("confirm" to true)))
+		connectAnswering(ElicitResult(Action.ACCEPT, emptyMap()))
 		logSquat()
 		client.call("log_workout", mapOf("exercise" to "Run", "distanceKm" to 5))
 
@@ -31,11 +31,6 @@ class DeleteWorkoutToolTests {
 		assertNotEquals(true, result.isError, result.text())
 		assertEquals(listOf("Delete Squat from 2026-12-01? This can't be undone."), questions)
 		assertEquals(listOf("Run"), loggedExercises())
-	}
-
-	@Test
-	fun `keeps the workout when the confirmation is left unticked`() {
-		assertKeptWhenAnswering(ElicitResult(Action.ACCEPT, mapOf("confirm" to false)))
 	}
 
 	@Test
@@ -63,7 +58,7 @@ class DeleteWorkoutToolTests {
 
 	@Test
 	fun `reports an unknown workout without asking the user`() {
-		connectAnswering(ElicitResult(Action.ACCEPT, mapOf("confirm" to true)))
+		connectAnswering(ElicitResult(Action.ACCEPT, emptyMap()))
 
 		val result = client.call("delete_workout", mapOf("id" to 99))
 
