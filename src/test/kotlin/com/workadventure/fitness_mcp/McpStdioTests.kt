@@ -8,7 +8,9 @@ import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper
 import io.modelcontextprotocol.spec.McpError
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult
+import io.modelcontextprotocol.spec.McpSchema.GetPromptRequest
 import io.modelcontextprotocol.spec.McpSchema.ReadResourceRequest
+import io.modelcontextprotocol.spec.McpSchema.Role
 import io.modelcontextprotocol.spec.McpSchema.TextContent
 import io.modelcontextprotocol.spec.McpSchema.TextResourceContents
 import org.junit.jupiter.api.AfterEach
@@ -123,6 +125,25 @@ class McpStdioTests {
 		val error = assertFailsWith<McpError> { read("workout://99") }
 
 		assertContains(error.message.orEmpty(), "No workout with id 99")
+	}
+
+	@Test
+	fun `exposes the planning prompt requiring only the exercise`() {
+		val prompt = client.listPrompts().prompts().single()
+
+		assertEquals("plan_next_session", prompt.name())
+		assertEquals(mapOf("exercise" to true, "goal" to false), prompt.arguments().associate { it.name() to it.required() })
+	}
+
+	@Test
+	fun `plans from a workout logged through the protocol`() {
+		call("log_workout", mapOf("exercise" to "Squat", "sets" to 5, "reps" to 3, "weightKg" to 102.5))
+
+		val request = GetPromptRequest.builder("plan_next_session").arguments(mapOf("exercise" to "Squat")).build()
+		val message = client.getPrompt(request).messages().single()
+
+		assertEquals(Role.USER, message.role())
+		assertContains((message.content() as TextContent).text(), "weightKg=102.5")
 	}
 
 	private fun read(uri: String): TextResourceContents =

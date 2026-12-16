@@ -2,6 +2,9 @@ package com.workadventure.fitness_mcp
 
 import java.time.LocalDate
 
+val mostRecentFirst: Comparator<Workout> =
+    compareByDescending(Workout::date).thenByDescending(Workout::id)
+
 data class Workout(
     val id: Long,
     val exercise: String,

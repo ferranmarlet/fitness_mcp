@@ -73,5 +73,5 @@ class WorkoutTools(private val repository: InMemoryWorkoutRepository) {
         annotations = McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false),
     )
     fun listWorkouts(): List<Workout> =
-        repository.findAll().sortedWith(compareByDescending(Workout::date).thenByDescending(Workout::id))
+        repository.findAll().sortedWith(mostRecentFirst)
 }
